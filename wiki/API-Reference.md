@@ -22,6 +22,7 @@ Generic token descriptor:
 - `type`: one of `OkJsonType`
 - `start`: pointer into source JSON buffer
 - `length`: token byte length
+- `is_key`: 1 if the token is an object key, otherwise 0
 
 ### Typed wrappers
 
@@ -130,11 +131,17 @@ Possible return codes:
 
 ## Key-based getters
 
-Each getter scans for an `OKJ_STRING` token whose content matches `key`, then
-writes the immediately following token into a caller-supplied output struct.
+Each getter scans for an object key whose content matches `key`, then writes
+that key's value into a caller-supplied output struct.
 All getters return `OkjError` — `OKJ_SUCCESS` on success, or an error code on
 a missing key, type mismatch, or bad argument.  `key_len` is the byte length
 of the key string (excluding any null terminator).
+
+Only object keys (tokens with `is_key` set) are matched.  String values and
+array elements are never treated as keys, even when their text equals `key`.
+For example, looking up `"role"` in `{"name":"role","role":"guest"}` returns
+`guest`.  Keys at every nesting depth are searched in document order, and the
+first match wins.
 
 **All getters return `OKJ_ERROR_BAD_POINTER` when any pointer argument is `NULL`.**
 

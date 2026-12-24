@@ -110,6 +110,8 @@ Each getter returns `OkjError` and writes its result into a caller-supplied outp
 | `okj_get_object_raw(parser, key, key_len, out_obj)` | `OkJsonObject *` | `OKJ_SUCCESS`; full raw object span, no size limit | `OKJ_ERROR_BAD_OBJECT` — key not found or value is not an object |
 | `okj_get_token(parser, key, key_len, out_tok)` | `OkJsonToken *` | `OKJ_SUCCESS`; raw token copied from parser token array | `OKJ_ERROR_BAD_POINTER` — key not found (no type-specific code) |
 
+**Key matching:** only object keys are matched.  String values and array elements are never treated as keys, even when their text equals the requested key.  Keys at every nesting depth are searched in document order, and the first match wins.
+
 ### Utilities
 
 | Function | Returns | Description |

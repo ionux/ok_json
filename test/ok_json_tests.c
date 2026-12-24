@@ -175,6 +175,11 @@ void test_upper_limits_json(void);
 void test_null_byte_in_string_value(void);
 void test_duplicate_key_first_match_wins(void);
 void test_empty_string_key(void);
+void test_value_string_not_matched_as_key(void);
+void test_value_string_before_real_key_all_getters(void);
+void test_array_string_not_matched_as_key(void);
+void test_top_level_array_has_no_keys(void);
+void test_token_is_key_flag(void);
 void test_number_large_near_json_limit(void);
 void test_rfc8259_all_whitespace_between_tokens(void);
 void test_control_char_tab_in_string_value(void);
@@ -4106,6 +4111,161 @@ void test_empty_string_key(void)
     printf("test_empty_string_key passed!\n");
 }
 
+void test_value_string_not_matched_as_key(void)
+{
+    /* A string VALUE whose content equals the requested key must never be
+     * treated as a key.  Previously okj_find_value_index() matched any STRING
+     * token, so "role" (the value of "name") was matched here and the lookup
+     * returned "superuser", which is the name of the next member. */
+
+    OkJsonParser parser;
+    OkJsonString str;
+    OkJsonToken  tok;
+
+    char spoofed[]  = "{\"name\":\"role\",\"superuser\":1,\"role\":\"guest\"}";
+    char no_match[] = "{\"name\":\"role\",\"superuser\":1}";
+
+    okj_init(&parser, spoofed, (uint16_t)(sizeof(spoofed) - 1U));
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+
+    assert(okj_get_string(&parser, "role", 4U, &str) == OKJ_SUCCESS);
+    assert(str.length == 5U);
+    assert(memcmp(str.start, "guest", 5U) == 0);
+
+    /* With no real "role" key present, the lookup must report not found. */
+    okj_init(&parser, no_match, (uint16_t)(sizeof(no_match) - 1U));
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+
+    assert(okj_get_string(&parser, "role", 4U, &str) == OKJ_ERROR_BAD_STRING);
+    assert(okj_get_token(&parser, "role", 4U, &tok) == OKJ_ERROR_BAD_POINTER);
+
+    printf("test_value_string_not_matched_as_key passed!\n");
+}
+
+void test_value_string_before_real_key_all_getters(void)
+{
+    /* Every getter must skip an earlier string value equal to the key and
+     * find the real key that follows it. */
+
+    OkJsonParser  parser;
+    OkJsonString  str;
+    OkJsonNumber  num;
+    OkJsonBoolean boolean;
+    OkJsonArray   arr;
+    OkJsonObject  obj;
+    OkJsonToken   tok;
+
+    char json_str[] = "{\"v\":[\"s\",\"n\",\"b\",\"a\",\"o\",\"z\"],"
+                      "\"s\":\"x\",\"n\":42,\"b\":true,"
+                      "\"a\":[1,2],\"o\":{\"k\":1},\"z\":null}";
+
+    okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+
+    assert(okj_get_string(&parser, "s", 1U, &str) == OKJ_SUCCESS);
+    assert(str.length == 1U);
+    assert(str.start[0] == 'x');
+
+    assert(okj_get_number(&parser, "n", 1U, &num) == OKJ_SUCCESS);
+    assert(num.length == 2U);
+    assert(num.start[0] == '4');
+
+    assert(okj_get_boolean(&parser, "b", 1U, &boolean) == OKJ_SUCCESS);
+    assert(boolean.length == 4U);
+    assert(boolean.start[0] == 't');
+
+    assert(okj_get_array(&parser, "a", 1U, &arr) == OKJ_SUCCESS);
+    assert(arr.count == 2U);
+    assert(okj_get_array_raw(&parser, "a", 1U, &arr) == OKJ_SUCCESS);
+    assert(arr.length == 5U);
+
+    assert(okj_get_object(&parser, "o", 1U, &obj) == OKJ_SUCCESS);
+    assert(obj.count == 1U);
+    assert(okj_get_object_raw(&parser, "o", 1U, &obj) == OKJ_SUCCESS);
+    assert(obj.length == 7U);
+
+    assert(okj_get_token(&parser, "z", 1U, &tok) == OKJ_SUCCESS);
+    assert(tok.type == OKJ_NULL);
+
+    printf("test_value_string_before_real_key_all_getters passed!\n");
+}
+
+void test_array_string_not_matched_as_key(void)
+{
+    /* An array element equal to the key, followed by an attacker-chosen
+     * element, must not override the real member that appears later. */
+
+    OkJsonParser  parser;
+    OkJsonBoolean boolean;
+
+    char json_str[] = "{\"tags\":[\"admin\",true],\"admin\":false}";
+
+    okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+
+    assert(okj_get_boolean(&parser, "admin", 5U, &boolean) == OKJ_SUCCESS);
+    assert(boolean.length == 5U);
+    assert(boolean.start[0] == 'f');
+
+    printf("test_array_string_not_matched_as_key passed!\n");
+}
+
+void test_top_level_array_has_no_keys(void)
+{
+    /* Strings in an array are never keys, so no lookup may succeed. */
+
+    OkJsonParser parser;
+    OkJsonString str;
+
+    char json_str[] = "[\"a\",\"b\"]";
+
+    okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+
+    assert(okj_get_string(&parser, "a", 1U, &str) == OKJ_ERROR_BAD_STRING);
+
+    printf("test_top_level_array_has_no_keys passed!\n");
+}
+
+void test_token_is_key_flag(void)
+{
+    /* The parser must flag object keys, and only object keys.  Also verify
+     * that okj_init() clears the flag when a parser is reused, and that
+     * okj_get_token() copies the flag along with the other token fields. */
+
+    OkJsonParser parser;
+    OkJsonToken  tok;
+    uint16_t     i;
+
+    /* Tokens: { "a" "x" "b" [ "y" { "c" 1 } ] }  */
+    const uint8_t expected[9] = { 0U, 1U, 0U, 1U, 0U, 0U, 0U, 1U, 0U };
+
+    char json_str[] = "{\"a\":\"x\",\"b\" : [\"y\",{\"c\":1}]}";
+
+    okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+    assert(parser.token_count == 9U);
+
+    for (i = 0U; i < 9U; i++)
+    {
+        assert(parser.tokens[i].is_key == expected[i]);
+    }
+
+    tok.is_key = 1U;
+    assert(okj_get_token(&parser, "a", 1U, &tok) == OKJ_SUCCESS);
+    assert(tok.type   == OKJ_STRING);
+    assert(tok.is_key == 0U);
+
+    okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
+
+    for (i = 0U; i < OKJ_MAX_TOKENS; i++)
+    {
+        assert(parser.tokens[i].is_key == 0U);
+    }
+
+    printf("test_token_is_key_flag passed!\n");
+}
+
 void test_number_large_near_json_limit(void)
 {
     /* Prove that the numeric scanner handles a number token that spans
@@ -5407,6 +5567,11 @@ int main(int argc, char* argv[])
     test_null_byte_in_string_value();
     test_duplicate_key_first_match_wins();
     test_empty_string_key();
+    test_value_string_not_matched_as_key();
+    test_value_string_before_real_key_all_getters();
+    test_array_string_not_matched_as_key();
+    test_top_level_array_has_no_keys();
+    test_token_is_key_flag();
     test_number_large_near_json_limit();
 
     /* RFC 8259 whitespace compliance */

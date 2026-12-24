@@ -162,6 +162,7 @@ typedef struct
     OkJsonType type;
     char *start;           /* Pointer to start of token in JSON string */
     uint16_t length;       /* Token length in bytes                    */
+    uint8_t is_key;        /* 1 if token is an object key, otherwise 0 */
 } OkJsonToken;
 
 /**
@@ -246,7 +247,11 @@ OkjError okj_parse(OkJsonParser *parser);
 
 /**
  * @brief Retrieve the string value associated with a key in a parsed object.
- *        Scans the token array for a STRING token whose content matches @p key,
+ *        For this and every other key-based getter, only object keys are
+ *        matched; string values and array elements are never treated as keys.
+ *        Keys at every nesting depth are searched in document order and the
+ *        first match wins.
+ *        Scans the token array for an object key whose content matches @p key,
  *        then writes the result into the caller-supplied @p out_str struct.
  * @param parser  Pointer to the main ok_json parser object
  * @param key     Key name to look up (need not be null-terminated)
@@ -259,7 +264,7 @@ OkjError okj_get_string(OkJsonParser *parser, const char *key, uint16_t key_len,
 
 /**
  * @brief Retrieve the number value associated with a key in a parsed object.
- *        Scans the token array for a STRING token whose content matches @p key,
+ *        Scans the token array for an object key whose content matches @p key,
  *        then writes the result into the caller-supplied @p out_num struct.
  * @param parser  Pointer to the main ok_json parser object
  * @param key     Key name to look up (need not be null-terminated)
@@ -272,7 +277,7 @@ OkjError okj_get_number(OkJsonParser *parser, const char *key, uint16_t key_len,
 
 /**
  * @brief Retrieve the boolean value associated with a key in a parsed object.
- *        Scans the token array for a STRING token whose content matches @p key,
+ *        Scans the token array for an object key whose content matches @p key,
  *        then writes the result into the caller-supplied @p out_bool struct.
  * @param parser   Pointer to the main ok_json parser object
  * @param key      Key name to look up (need not be null-terminated)
@@ -285,7 +290,7 @@ OkjError okj_get_boolean(OkJsonParser *parser, const char *key, uint16_t key_len
 
 /**
  * @brief Retrieve the array value associated with a key in a parsed object.
- *        Scans the token array for a STRING token whose content matches @p key,
+ *        Scans the token array for an object key whose content matches @p key,
  *        then writes the result into the caller-supplied @p out_arr struct.
  *        Enforces OKJ_MAX_ARRAY_SIZE; use okj_get_array_raw() to bypass that limit.
  * @param parser  Pointer to the main ok_json parser object
@@ -300,7 +305,7 @@ OkjError okj_get_array(OkJsonParser *parser, const char *key, uint16_t key_len, 
 
 /**
  * @brief Retrieve the object value associated with a key in a parsed object.
- *        Scans the token array for a STRING token whose content matches @p key,
+ *        Scans the token array for an object key whose content matches @p key,
  *        then writes the result into the caller-supplied @p out_obj struct.
  *        Enforces OKJ_MAX_OBJECT_SIZE; use okj_get_object_raw() to bypass that limit.
  * @param parser  Pointer to the main ok_json parser object
@@ -315,7 +320,7 @@ OkjError okj_get_object(OkJsonParser *parser, const char *key, uint16_t key_len,
 
 /**
  * @brief Retrieve the raw token for the value associated with a key.
- *        Scans the token array for a STRING token whose content matches @p key,
+ *        Scans the token array for an object key whose content matches @p key,
  *        then copies the immediately following token into the caller-supplied
  *        @p out_tok struct.
  * @param parser  Pointer to the main ok_json parser object

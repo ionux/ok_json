@@ -128,6 +128,9 @@ void test_max_json_len_exceeded(void);
 void test_max_json_len_boundary(void);
 void test_parse_null_parser(void);
 void test_null_pointer_safety(void);
+void test_init_null_json_clears_previous_parse(void);
+void test_init_null_json_on_garbage_parser(void);
+void test_parse_null_json_pointer(void);
 void test_truncated_backslash_at_eof(void);
 void test_copy_string_basic(void);
 void test_copy_string_null_terminated(void);
@@ -2619,21 +2622,17 @@ void test_null_pointer_safety(void)
     okj_init(NULL, json_str, (uint16_t)(sizeof(json_str) - 1U));
 
     /* --- okj_init(parser, NULL) ------------------------------------------ */
-    /* Prime the parser with known values, then attempt a re-init with a NULL
-     * JSON string.  The call must be a no-op: the parser fields must remain
-     * exactly as set by the prior okj_init() call. */
+    /* Prime the parser with known values, then re-init with a NULL JSON
+     * string.  The parser must be reset to an empty state so that nothing
+     * from the previous document remains reachable. */
     okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
     assert(okj_parse(&parser) == OKJ_SUCCESS);
 
-    {
-        uint16_t saved_token_count = parser.token_count;
-        uint16_t saved_depth       = parser.depth;
+    okj_init(&parser, NULL, 0U);
 
-        okj_init(&parser, NULL, 0U);
-
-        assert(parser.token_count == saved_token_count);
-        assert(parser.depth       == saved_depth);
-    }
+    assert(parser.json        == NULL);
+    assert(parser.token_count == 0U);
+    assert(parser.depth       == 0U);
 
     /* --- okj_count_objects(NULL) ----------------------------------------- */
     assert(okj_count_objects(NULL)  == 0U);
@@ -2645,6 +2644,86 @@ void test_null_pointer_safety(void)
     assert(okj_count_elements(NULL) == 0U);
 
     printf("test_null_pointer_safety passed!\n");
+}
+
+void test_init_null_json_clears_previous_parse(void)
+{
+    /* Re-initialising a used parser with a NULL string (for example after a
+     * failed buffer allocation) must not leave the previous document's tokens
+     * in place.  Previously okj_init() did nothing here, so okj_parse()
+     * returned OKJ_SUCCESS and lookups returned pointers into the old, and
+     * possibly freed, buffer. */
+
+    OkJsonParser parser;
+    OkJsonNumber num;
+    uint16_t     i;
+
+    char *buf = (char *)malloc(7U);
+    assert(buf != NULL);
+    memcpy(buf, "{\"k\":1}", 7U);
+
+    okj_init(&parser, buf, 7U);
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+    free(buf);
+
+    /* A non-zero length with a NULL string must also be made safe. */
+    okj_init(&parser, NULL, 7U);
+
+    assert(parser.json     == NULL);
+    assert(parser.json_len == 0U);
+    assert(parser.position == 0U);
+    assert(parser.context  == OKJ_CTX_WANT_VALUE);
+
+    for (i = 0U; i < OKJ_MAX_TOKENS; i++)
+    {
+        assert(parser.tokens[i].type  == OKJ_UNDEFINED);
+        assert(parser.tokens[i].start == NULL);
+    }
+
+    assert(okj_parse(&parser) == OKJ_ERROR_BAD_POINTER);
+    assert(okj_count_elements(&parser) == 0U);
+    assert(okj_get_number(&parser, "k", 1U, &num) == OKJ_ERROR_BAD_NUMBER);
+
+    printf("test_init_null_json_clears_previous_parse passed!\n");
+}
+
+void test_init_null_json_on_garbage_parser(void)
+{
+    /* A parser that has never been initialised holds arbitrary bytes.  After
+     * okj_init() with a NULL string, okj_parse() must report the bad pointer
+     * instead of following those bytes.  Previously this could read through a
+     * wild pointer.  The parser must then be fully usable with a valid string. */
+
+    OkJsonParser parser;
+    char         json_str[] = "{\"k\":1}";
+
+    memset(&parser, 0x01, sizeof(parser));
+
+    okj_init(&parser, NULL, 0U);
+    assert(okj_parse(&parser) == OKJ_ERROR_BAD_POINTER);
+
+    okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
+    assert(okj_parse(&parser) == OKJ_SUCCESS);
+    assert(okj_count_elements(&parser) == 3U);
+
+    printf("test_init_null_json_on_garbage_parser passed!\n");
+}
+
+void test_parse_null_json_pointer(void)
+{
+    /* okj_parse() must reject a NULL json pointer by itself, even if the
+     * struct claims a non-zero length (e.g. it was modified after init). */
+
+    OkJsonParser parser;
+    char         json_str[] = "true";
+
+    okj_init(&parser, json_str, (uint16_t)(sizeof(json_str) - 1U));
+    parser.json = NULL;
+
+    assert(okj_parse(&parser) == OKJ_ERROR_BAD_POINTER);
+    assert(parser.token_count == 0U);
+
+    printf("test_parse_null_json_pointer passed!\n");
 }
 
 void test_truncated_backslash_at_eof(void)
@@ -5518,6 +5597,9 @@ int main(int argc, char* argv[])
     test_max_json_len_boundary();
     test_parse_null_parser();
     test_null_pointer_safety();
+    test_init_null_json_clears_previous_parse();
+    test_init_null_json_on_garbage_parser();
+    test_parse_null_json_pointer();
     test_truncated_backslash_at_eof();
     test_copy_string_basic();
     test_copy_string_null_terminated();

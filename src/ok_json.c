@@ -1634,19 +1634,22 @@ static uint16_t okj_find_value_index(OkJsonParser *parser, const char *key, uint
   requires parser == \null || \valid(parser);
 
   // 2. Behaviors
-  behavior null_ptrs:
-    assumes parser == \null || json_string == \null;
+  behavior null_parser:
+    assumes parser == \null;
     assigns \nothing;
 
-  behavior valid_ptrs:
-    assumes parser != \null && json_string != \null;
+  // A NULL json_string still resets the parser, leaving it empty, so that
+  // state from an earlier parse (or uninitialized memory) is never reused.
+  behavior valid_parser:
+    assumes parser != \null;
     
     // We are modifying the entire parser struct
     assigns *parser;
     
     // Verify standard field initializations
     ensures parser->json == json_string;
-    ensures parser->json_len == json_len;
+    ensures json_string != \null ==> parser->json_len == json_len;
+    ensures json_string == \null ==> parser->json_len == 0;
     ensures parser->position == 0;
     ensures parser->token_count == 0;
     ensures parser->depth == 0;
@@ -1664,7 +1667,7 @@ static uint16_t okj_find_value_index(OkJsonParser *parser, const char *key, uint
 */
 void okj_init(OkJsonParser *parser, char *json_string, uint16_t json_len)
 {
-    if ((parser != NULL) && (json_string != NULL))
+    if (parser != NULL)
     {
         uint16_t i;
 
@@ -1700,8 +1703,18 @@ void okj_init(OkJsonParser *parser, char *json_string, uint16_t json_len)
             parser->depth_stack[i] = OKJ_UNDEFINED;
         }
 
+        /* A NULL string has no readable bytes, whatever length was passed.
+         * okj_parse() reports it as OKJ_ERROR_BAD_POINTER. */
+        if (json_string != NULL)
+        {
+            parser->json_len = json_len;
+        }
+        else
+        {
+            parser->json_len = 0U;
+        }
+
         parser->json        = json_string;
-        parser->json_len    = json_len;
         parser->position    = 0U;
         parser->token_count = 0U;
         parser->depth       = 0U;
@@ -1715,17 +1728,18 @@ void okj_init(OkJsonParser *parser, char *json_string, uint16_t json_len)
   // contract the public API documents to callers via okj_init's length
   // parameter.
   requires parser == \null || \valid(parser);
-  requires parser != \null ==>
+  requires parser != \null && parser->json != \null ==>
              \valid_read(parser->json + (0 .. parser->json_len - 1));
   requires parser != \null ==>
              \valid(parser->tokens + (0 .. OKJ_MAX_TOKENS - 1));
 
-  behavior null_parser:
-    assumes parser == \null;
+  behavior null_ptrs:
+    assumes parser == \null || parser->json == \null;
     assigns \nothing;
+    ensures \result == OKJ_ERROR_BAD_POINTER;
 
-  behavior valid_parser:
-    assumes parser != \null;
+  behavior valid_ptrs:
+    assumes parser != \null && parser->json != \null;
     assigns *parser;
 
   complete behaviors;
@@ -1741,7 +1755,7 @@ OkjError okj_parse(OkJsonParser *parser)
 {
     OkjError result = OKJ_SUCCESS;
 
-    if (parser == NULL)
+    if ((parser == NULL) || (parser->json == NULL))
     {
         result = OKJ_ERROR_BAD_POINTER;
     }

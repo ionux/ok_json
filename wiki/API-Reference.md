@@ -106,6 +106,10 @@ buffer.  `json_len` is the byte length of `json_string` excluding any null
 terminator.  The buffer must remain valid for the lifetime of any token
 pointers retrieved from the parser.
 
+If `json_string` is `NULL`, the parser is reset to an empty state, discarding
+any previous results, and `okj_parse()` returns `OKJ_ERROR_BAD_POINTER`.  If
+`parser` is `NULL`, the call does nothing.
+
 ### `OkjError okj_parse(OkJsonParser *parser)`
 
 Tokenizes the bound JSON text and returns a status code.  On success,
@@ -116,7 +120,7 @@ Possible return codes:
 | Code | Condition |
 |------|-----------|
 | `OKJ_SUCCESS` | Parse completed; tokens are valid |
-| `OKJ_ERROR_BAD_POINTER` | `parser` is `NULL` |
+| `OKJ_ERROR_BAD_POINTER` | `parser` is `NULL`, or it was initialized with a `NULL` JSON string |
 | `OKJ_ERROR_MAX_JSON_LEN_EXCEEDED` | `json_len` exceeds `OKJ_MAX_JSON_LEN` |
 | `OKJ_ERROR_SYNTAX` | Trailing non-whitespace after the top-level value |
 | `OKJ_ERROR_MAX_TOKENS_EXCEEDED` | Token array full before input was consumed |

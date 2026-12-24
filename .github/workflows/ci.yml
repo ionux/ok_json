@@ -18,6 +18,9 @@ jobs:
       - name: Run tests
         run: make test
 
+      - name: Run tests with ASan and UBSan
+        run: make sanitize
+
       - name: Generate Code Coverage
         run: make coverage
 

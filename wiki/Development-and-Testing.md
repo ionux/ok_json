@@ -5,7 +5,7 @@
 - `include/ok_json.h` — public API and constants
 - `src/ok_json.c` — parser implementation
 - `test/ok_json_tests.c` — unit-style test cases (compiled to produce the `test/ok_json_test_runner` binary)
-- `test/fuzz_target.c` — libFuzzer entry point for fuzz testing
+- `test/fuzz_target.c` — libFuzzer entry point; fuzzes `okj_parse()` and then every getter, using each string in the document as a key
 - `test/compliance_harness.c` — file-based harness for JSON test-suite compliance testing
 - `Makefile` — local build/test/coverage/fuzz targets
 - `.github/workflows/ci.yml` — GitHub Actions CI
@@ -33,6 +33,7 @@ in local builds.
 | `make` (or `make all`) | Builds `ok_json.a` and the test runner, then runs tests |
 | `make ok_json.a` | Builds the static library only |
 | `make test` | Builds and runs the test binary |
+| `make sanitize` | Builds and runs the tests with ASan + UBSan; any finding fails the run |
 | `make coverage` | Rebuilds with `--coverage`, runs tests, and generates `coverage.xml` via `gcovr` |
 | `make fuzz` | Compiles `test/fuzz_target.c` with Clang libFuzzer + ASan/UBSan and runs the fuzzer for 30 seconds |
 | `make clean` | Removes all build artifacts including coverage data |
@@ -78,6 +79,7 @@ make coverage
 
 The CI workflow (`build-and-test` job) additionally:
 
+- Runs the tests under ASan + UBSan (`make sanitize`).
 - Runs Valgrind (`memcheck` with full leak checking and origin tracking) over the test runner binary.
 - Runs Cppcheck with the MISRA add-on against the test source, publishing results to the GitHub step summary.
 - Publishes a gcovr line/branch coverage summary to the GitHub step summary.

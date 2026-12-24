@@ -2027,8 +2027,9 @@ void test_object_exactly_32_members(void)
     OkjError      result;
     OkJsonObject obj;
 
-    /* Worst-case size: 9 + 244 + 2 + 1 = 256 bytes */
-    char     json_str[256];
+    /* Exact size: 9 (wrapper) + 245 (members) + 2 (closing) + 1 (NUL) = 257.
+     * Members: 10 one-digit keys * 6 + 22 two-digit keys * 7 + 31 commas. */
+    char     json_str[257];
     uint16_t pos = 0U;
     uint16_t i;
 

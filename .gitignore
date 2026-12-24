@@ -53,6 +53,7 @@ dkms.conf
 
 # Test artifacts
 test/ok_json_test_runner
+test/ok_json_test_runner_san
 
 # Editor settings
 .vscode/*

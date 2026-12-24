@@ -92,8 +92,8 @@ All getter functions return an `OkjError` code and write their result into a cal
 
 | Function | Returns | Description |
 |----------|---------|-------------|
-| `okj_init(parser, json_string, json_len)` | `void` | Initialise the parser with a mutable JSON string and its byte length |
-| `okj_parse(parser)` | `OkjError` | Tokenise the JSON string |
+| `okj_init(parser, json_string, json_len)` | `void` | Initialise the parser with a mutable JSON string and its byte length; a `NULL` string leaves the parser empty |
+| `okj_parse(parser)` | `OkjError` | Tokenise the JSON string; returns `OKJ_ERROR_BAD_POINTER` if `parser` or its JSON string is `NULL` |
 
 ### Value Getters
 

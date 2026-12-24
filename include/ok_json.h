@@ -230,6 +230,9 @@ typedef struct
 
 /**
  * @brief OK_JSON initialization routine
+ *        Resets all parser state.  If @p json_string is NULL the parser is left
+ *        empty and okj_parse() will return OKJ_ERROR_BAD_POINTER.  Does nothing
+ *        if @p parser is NULL.
  *
  * @param parser      Pointer to the main ok_json parser object
  * @param json_string Character stream of data you want to parse
@@ -241,7 +244,9 @@ void okj_init(OkJsonParser *parser, char *json_string, uint16_t json_len);
  * @brief OK_JSON parse routine
  *
  * @param parser Pointer to the main ok_json parser object
- * @return OkjError OK_JSON error code result of the operation
+ * @return OkjError OK_JSON error code result of the operation;
+ *         OKJ_ERROR_BAD_POINTER if @p parser is NULL or it was initialized with
+ *         a NULL JSON string
  **/
 OkjError okj_parse(OkJsonParser *parser);
 

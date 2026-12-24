@@ -18,7 +18,7 @@ The goals for this project are to be a simple, light, clean, fully tested, RFC 8
 - `valgrind`
 - `libFuzzer` with AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan)
 
-The fuzzing target is compiled with Clang and exercised in CI using coverage-guided fuzzing against the parser input surface. Current CI fuzz runs complete without sanitizer-detected crashes or undefined-behavior findings within the configured time budget.
+The fuzzing target is compiled with Clang and exercised in CI using coverage-guided fuzzing against the parser input surface and the key-based getters. Current CI fuzz runs complete without sanitizer-detected crashes or undefined-behavior findings within the configured time budget.
 
 In addition to the project’s internal test suite, `ok_json` is validated against the external **JSONTestSuite** corpus. The current recorded compliance run passed all parser checks with:
 

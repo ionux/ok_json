@@ -5,7 +5,7 @@
 - `include/ok_json.h` — public API and constants
 - `src/ok_json.c` — parser implementation
 - `test/ok_json_tests.c` — unit-style test cases (compiled to produce the `test/ok_json_test_runner` binary)
-- `test/fuzz_target.c` — libFuzzer entry point for fuzz testing
+- `test/fuzz_target.c` — libFuzzer entry point; fuzzes `okj_parse()` and then every getter, using each string in the document as a key
 - `test/compliance_harness.c` — file-based harness for JSON test-suite compliance testing
 - `Makefile` — local build/test/coverage/fuzz targets
 - `.github/workflows/ci.yml` — GitHub Actions CI

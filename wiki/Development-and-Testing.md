@@ -33,6 +33,7 @@ in local builds.
 | `make` (or `make all`) | Builds `ok_json.a` and the test runner, then runs tests |
 | `make ok_json.a` | Builds the static library only |
 | `make test` | Builds and runs the test binary |
+| `make sanitize` | Builds and runs the tests with ASan + UBSan; any finding fails the run |
 | `make coverage` | Rebuilds with `--coverage`, runs tests, and generates `coverage.xml` via `gcovr` |
 | `make fuzz` | Compiles `test/fuzz_target.c` with Clang libFuzzer + ASan/UBSan and runs the fuzzer for 30 seconds |
 | `make clean` | Removes all build artifacts including coverage data |
@@ -78,6 +79,7 @@ make coverage
 
 The CI workflow (`build-and-test` job) additionally:
 
+- Runs the tests under ASan + UBSan (`make sanitize`).
 - Runs Valgrind (`memcheck` with full leak checking and origin tracking) over the test runner binary.
 - Runs Cppcheck with the MISRA add-on against the test source, publishing results to the GitHub step summary.
 - Publishes a gcovr line/branch coverage summary to the GitHub step summary.

@@ -33,7 +33,7 @@ OK_JSON is token-centric, not tree-centric:
 
 1. `okj_init()` binds parser state to a mutable JSON buffer.
 2. `okj_parse()` walks the input and appends tokens into `parser->tokens`.
-3. Getter functions scan token stream for key/value pairs and expose slices (`start`, `length`) into the original JSON string.
+3. Getter functions scan the token stream for a matching object key (string values are never treated as keys) and expose its value as a slice (`start`, `length`) into the original JSON string.
 
 Because tokens point into input memory, **the input buffer must remain valid for as long as retrieved values are used**.
 

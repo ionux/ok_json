@@ -55,6 +55,7 @@ Important notes:
 1. Duplicate keys are accepted.
    - RFC 8259 says object names **SHOULD** be unique.
    - ok_json currently documents/locks in "first match wins" lookup behavior.
+   - Only object keys take part in the match; string values and array elements never do.
 
 2. Parser limits are intentional and RFC-permitted.
    - These limits should be documented as implementation-defined behavior.

@@ -48,6 +48,7 @@ Current tests validate:
 - `\uXXXX` Unicode escapes including invalid hex, truncated sequences, and surrogate pairs
 - raw multi-byte UTF-8 sequence validation (2-, 3-, 4-byte) with MC/DC boundary coverage
 - type mismatch and missing key behavior in getters
+- key lookups matching only object keys, never string values or array elements
 - max token exhaustion
 - malformed/truncated input cases
 - trailing commas, trailing garbage, and multiple top-level values

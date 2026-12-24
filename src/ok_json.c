@@ -1289,6 +1289,7 @@ static OkjError okj_parse_value(OkJsonParser *parser)
                 else
                 {
                     tok->length = parser->position - start_pos;
+                    tok->is_key = is_key; /* lets lookups tell keys from string values */
 
                     parser->position++;   /* advance past closing '"' */
                     parser->token_count++;
@@ -1583,8 +1584,11 @@ static OkjError okj_parse_value(OkJsonParser *parser)
 */
 static uint16_t okj_find_value_index(OkJsonParser *parser, const char *key, uint16_t key_len)
 {
-    /* Scans the token array for a STRING token whose content equals `key`
+    /* Scans the token array for an object-key token whose content equals `key`
     * (of length `key_len` bytes).  The key need not be null-terminated.
+    * Only tokens flagged is_key are considered: string VALUES (including array
+    * elements) come from the document and may equal any key name, so matching
+    * them would let input data spoof or hide a real member.
     * Returns the index of the NEXT token (the value), or OKJ_MAX_TOKENS if
     * not found.  Keys longer than OKJ_MAX_STRING_LEN are never found because
     * the parser enforces that limit on stored tokens. */
@@ -1611,6 +1615,7 @@ static uint16_t okj_find_value_index(OkJsonParser *parser, const char *key, uint
             const OkJsonToken *t = &parser->tokens[i];
 
             if ((t->type   == OKJ_STRING) &&
+                (t->is_key != 0U)         &&
                 (t->length == key_len)    &&
                 (okj_match(t->start, key, key_len)))
             {
@@ -1651,6 +1656,7 @@ static uint16_t okj_find_value_index(OkJsonParser *parser, const char *key, uint
     ensures \forall integer k; 0 <= k < OKJ_MAX_TOKENS ==> parser->tokens[k].type == OKJ_UNDEFINED;
     ensures \forall integer k; 0 <= k < OKJ_MAX_TOKENS ==> parser->tokens[k].start == \null;
     ensures \forall integer k; 0 <= k < OKJ_MAX_TOKENS ==> parser->tokens[k].length == 0;
+    ensures \forall integer k; 0 <= k < OKJ_MAX_TOKENS ==> parser->tokens[k].is_key == 0;
     ensures \forall integer k; 0 <= k < OKJ_MAX_DEPTH ==> parser->depth_stack[k] == OKJ_UNDEFINED;
 
   complete behaviors;
@@ -1669,6 +1675,7 @@ void okj_init(OkJsonParser *parser, char *json_string, uint16_t json_len)
           loop invariant \forall integer k; 0 <= k < i ==> parser->tokens[k].type == OKJ_UNDEFINED;
           loop invariant \forall integer k; 0 <= k < i ==> parser->tokens[k].start == \null;
           loop invariant \forall integer k; 0 <= k < i ==> parser->tokens[k].length == 0;
+          loop invariant \forall integer k; 0 <= k < i ==> parser->tokens[k].is_key == 0;
           
           // Explicitly state which part of the array this loop is allowed to modify
           loop assigns i, parser->tokens[0 .. OKJ_MAX_TOKENS - 1];
@@ -1679,6 +1686,7 @@ void okj_init(OkJsonParser *parser, char *json_string, uint16_t json_len)
             parser->tokens[i].type   = OKJ_UNDEFINED;
             parser->tokens[i].start  = NULL;
             parser->tokens[i].length = 0U;
+            parser->tokens[i].is_key = 0U;
         }
 
         /*@
@@ -2187,6 +2195,7 @@ OkjError okj_get_token(OkJsonParser *parser, const char *key, uint16_t key_len, 
             out_tok->type   = parser->tokens[idx].type;
             out_tok->start  = parser->tokens[idx].start;
             out_tok->length = parser->tokens[idx].length;
+            out_tok->is_key = parser->tokens[idx].is_key;
         }
     }
 
